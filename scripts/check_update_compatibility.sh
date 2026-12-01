@@ -36,8 +36,10 @@ fi
 echo "Menggunakan apksigner: ${APKSIGNER}"
 
 cert_of() {
+  # `|| true`: jika apksigner tiada atau gagal, biarkan CERT kosong supaya
+  # pemeriksaan di bawah memberi mesej ralat yang jelas (bukan kod 127 samar).
   "${APKSIGNER}" verify --print-certs "${1}" 2>/dev/null \
-    | awk -F': ' '/SHA-256 digest/ {print tolower($2); exit}'
+    | awk -F': ' '/SHA-256 digest/ {print tolower($2); exit}' || true
 }
 
 NEW_CERT="$(cert_of "${NEW_APK}")"
