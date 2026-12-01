@@ -1,0 +1,35 @@
+name: Cadangan ciri
+description: Cadangan ciri atau penambahbaikan untuk GhOst
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Masalah"
+      description: "Apakah masalah yang anda hadapi?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Cadangan penyelesaian"
+      description: "Bagaimanakah anda cadang untuk menyelesaikannya?"
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: "Fasa"
+      options:
+        - MVP
+        - Phase 2
+        - Tidak pasti
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatif yang pernah dicuba"
+      description: "Apa yang telah anda cuba sebelum ini?"
+    validations:
+      required: false

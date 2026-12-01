@@ -1,0 +1,59 @@
+# ===== Gradle =====
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+local.properties
+.cxx/
+captures/
+.externalNativeBuild/
+
+# ===== Android / Build output =====
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+output.json
+output-metadata.json
+release/
+
+# ===== Signing material (JANGAN PERNAH COMMIT) =====
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+local.signing.properties
+*.key
+*.pem
+
+# ===== Secrets / environment =====
+.env
+.env.*
+*.env
+secrets.properties
+google-services.json
+firebase-service-account.json
+*.webhook
+
+# ===== IDE =====
+.idea/
+*.iml
+*.ipr
+*.iws
+.kotlin/
+.navigation/
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+*.swp
+
+# ===== Logs / temp =====
+*.log
+tmp/
+temp/

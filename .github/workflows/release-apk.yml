@@ -1,0 +1,285 @@
+name: Release APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versi override (contoh 1.2.0). Kosong = auto semantik"
+        required: false
+        type: string
+      release_notes:
+        description: "Catatan release tambahan"
+        required: false
+        type: string
+      notify_discord:
+        description: "Hantar notifikasi webhook Discord selepas release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8"
+
+jobs:
+  release:
+    name: Bina + terbitkan APK bertandatangan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout (penuh, dengan tag)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Terima lesen Android SDK
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" > /dev/null 2>&1 || true
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          ls "${ANDROID_HOME}/platforms" || true
+
+      - name: Tentukan versi (auto-versioning)
+        id: version
+        env:
+          REF_TYPE: ${ github.ref_type }}
+          REF_NAME: ${ github.ref_name }}
+          INPUT_VERSION: ${ inputs.version }}
+          RUN_NUMBER: ${ github.run_number }}
+        run: |
+          set -euo pipefail
+
+          VERSION_CODE="${RUN_NUMBER}"
+          SOURCE="push-main"
+
+          if [ "${REF_TYPE}" = "tag" ]; then
+            VERSION_NAME="${REF_NAME#v}"
+            SOURCE="tag"
+          elif [ -n "${INPUT_VERSION:-}" ]; then
+            VERSION_NAME="${INPUT_VERSION}"
+            SOURCE="manual"
+          else
+            VERSION_NAME="$(python3 scripts/bump_version.py)"
+            SOURCE="auto-semver"
+          fi
+
+          PREV_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo "")"
+          echo "prev_tag=${PREV_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version_name=${VERSION_NAME}"  >> "${GITHUB_OUTPUT}"
+          echo "version_code=${VERSION_CODE}"  >> "${GITHUB_OUTPUT}"
+          echo "source=${SOURCE}"              >> "${GITHUB_OUTPUT}"
+          echo "tag=v${VERSION_NAME}"          >> "${GITHUB_OUTPUT}"
+
+          echo "## Resolusi versi" >> "${GITHUB_STEP_SUMMARY}"
+          echo ""                              >> "${GITHUB_STEP_SUMMARY}"
+          echo "| Sumber | versionName | versionCode | tag |" >> "${GITHUB_STEP_SUMMARY}"
+          echo "|---|---|---|---|"              >> "${GITHUB_STEP_SUMMARY}"
+          echo "| ${SOURCE} | ${VERSION_NAME} | ${VERSION_CODE} | v${VERSION_NAME} |" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Tulis versi ke app/build.gradle.kts
+        env:
+          VERSION_NAME: ${ steps.version.outputs.version_name }}
+          VERSION_CODE: ${ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          python3 scripts/set_version.py "${VERSION_CODE}" "${VERSION_NAME}"
+          grep -A3 "BEGIN GENERATED VERSION" app/build.gradle.kts
+
+      - name: Decode Release Keystore daripada Secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASE_KEYSTORE_BASE64}" ]; then
+            echo "::error::Secret RELEASE_KEYSTORE_BASE64 tidak ditetapkan."
+            exit 1
+          fi
+          mkdir -p "${RUNNER_TEMP}/ghost"
+          printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/ghost/release.jks"
+          ls -l "${RUNNER_TEMP}/ghost/release.jks"
+          keytool -list -keystore "${RUNNER_TEMP}/ghost/release.jks" -storepass "${KEYSTORE_PASSWORD}" -alias "${KEY_ALIAS}" > /dev/null
+          echo "Keystore sah."
+
+      - name: Bina APK Release (signed)
+        env:
+          ORG_GRADLE_PROJECT_GHOST_KEYSTORE_PATH: ${ runner.temp }}/ghost/release.jks
+          ORG_GRADLE_PROJECT_GHOST_KEYSTORE_PASSWORD: ${ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_GHOST_KEY_ALIAS: ${ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_GHOST_KEY_PASSWORD: ${ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon
+          ls -l app/build/outputs/apk/release/
+
+      - name: Semak tandatangan, versi dan keselarasan 16 KB
+        id: verify
+        env:
+          EXPECTED_VERSION: ${ steps.version.outputs.version_name }}
+          EXPECTED_CODE: ${ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          echo "APK=${APK}"
+
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging "${APK}" \
+            | grep -E "^package:|^application-label:" || true
+
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "${APK}" \
+            | grep -E "Signer #1 certificate SHA-256 digest|Signer #1 certificate DN"
+
+          bash scripts/check_16kb_alignment.sh "${APK}"
+
+          echo "apk=${APK}" >> "${GITHUB_OUTPUT}"
+
+      - name: Sahkan keserasian update dengan APK release sebelumnya
+        env:
+          GH_TOKEN: ${ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          NEW_APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          PREV_TAG="$(gh release list --limit 20 --json tagName --jq '.[].tagName' \
+            | grep -v -x "${ steps.version.outputs.tag }" | head -1 || true)"
+          if [ -z "${PREV_TAG}" ]; then
+            echo "Tiada release sebelumnya - semakan update dilangkau (release pertama)."
+            exit 0
+          fi
+          echo "Membanding dengan ${PREV_TAG}"
+          mkdir -p /tmp/prev-apk
+          gh release download "${PREV_TAG}" --pattern '*.apk' --dir /tmp/prev-apk || {
+            echo "Gagal muat turun APK ${PREV_TAG} - semakan dilangkau."
+            exit 0
+          }
+          OLD_APK="$(ls /tmp/prev-apk/*.apk | head -1)"
+          bash scripts/check_update_compatibility.sh "${NEW_APK}" "${OLD_APK}"
+
+      - name: Muat naik artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ghost-apk-${ steps.version.outputs.version_name }}
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Jana changelog
+        env:
+          VERSION: ${ steps.version.outputs.version_name }}
+          PREV_TAG: ${ steps.version.outputs.prev_tag }}
+        run: |
+          set -euo pipefail
+          bash scripts/generate_changelog.sh release-notes.md
+
+      - name: Cipta tag + GitHub Release
+        env:
+          GH_TOKEN: ${ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${ steps.version.outputs.version_name }}
+          TAG: ${ steps.version.outputs.tag }}
+          EXTRA_NOTES: ${ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git rev-parse "${TAG}" >/dev/null 2>&1; then
+            git tag -a "${TAG}" -m "GhOst ${VERSION_NAME}"
+            git push origin "${TAG}"
+          fi
+
+          if [ -n "${EXTRA_NOTES:-}" ]; then
+            printf '\n### Catatan tambahan\n\n%s\n' "${EXTRA_NOTES}" >> release-notes.md
+          fi
+
+          gh release create "${TAG}" \
+            --title "GhOst ${VERSION_NAME}" \
+            --notes-file release-notes.md \
+            app/build/outputs/apk/release/*.apk
+
+      - name: Kemas kini version.txt (auto-bump)
+        if: github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          REPO="${GITHUB_REPOSITORY}"
+          for ATTEMPT in 1 2 3; do
+            SHA="$(gh api "repos/${REPO}/contents/version.txt" --jq .sha 2>/dev/null || echo "")"
+            if [ -z "${SHA}" ]; then
+              gh api "repos/${REPO}/contents/version.txt" \
+                -X PUT -m "chore(version): ${VERSION_NAME} [skip ci]" \
+                -f content="$(printf '%s' '${VERSION_NAME}' | base64 -w0)" \
+                -f branch="${GITHUB_REF_NAME}" && break
+            else
+              if gh api "repos/${REPO}/contents/version.txt" \
+                -X PUT -m "chore(version): ${VERSION_NAME} [skip ci]" \
+                -f content="$(printf '%s' '${VERSION_NAME}' | base64 -w0)" \
+                -f sha="${SHA}" -f branch="${GITHUB_REF_NAME}"; then
+                break
+              fi
+            fi
+            sleep 5
+          done
+
+      - name: Notifikasi Discord (pilihan)
+        if: inputs.notify_discord != false
+        env:
+          DISCORD_WEBHOOK_URL: ${ secrets.DISCORD_WEBHOOK_URL }}
+          VERSION_NAME: ${ steps.version.outputs.version_name }}
+          VERSION_CODE: ${ steps.version.outputs.version_code }}
+          REPO: ${ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
+            echo "Tiada DISCORD_WEBHOOK_URL - notifikasi dilangkau."
+            exit 0
+          fi
+          PAYLOAD="$(cat <<JSON
+          {
+            "username": "GhOst CI",
+            "embeds": [
+              {
+                "title": "APK Release Dibina",
+                "description": "**[${REPO}](https://github.com/${REPO}/releases/tag/v${VERSION_NAME})** telah membina APK baharu.",
+                "color": 3066993,
+                "fields": [
+                  { "name": "Versi", "value": "${VERSION_NAME}", "inline": true },
+                  { "name": "versionCode", "value": "${VERSION_CODE}", "inline": true },
+                  { "name": "Tag", "value": "v${VERSION_NAME}", "inline": true }
+                ],
+                "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              }
+            ]
+          }
+          JSON
+          )"
+          curl -sS -o /dev/null -w "discord_http:%{http_code}\n" \
+            -H "Content-Type: application/json" \
+            -d "${PAYLOAD}" "${DISCORD_WEBHOOK_URL}"
+
+      - name: Ringkasan
+        run: |
+          echo "### Release siap" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- versionName: ${ steps.version.outputs.version_name }}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- versionCode: ${ steps.version.outputs.version_code }}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Tag: ${ steps.version.outputs.tag }}" >> "${GITHUB_STEP_SUMMARY}"

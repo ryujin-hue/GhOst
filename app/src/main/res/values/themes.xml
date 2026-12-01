@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Ghost" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ghost_background</item>
+    </style>
+</resources>

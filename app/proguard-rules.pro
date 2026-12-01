@@ -1,0 +1,8 @@
+-keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
+-dontwarn kotlinx.serialization.**
+-keep class dev.ghost.discord.model.** { *; }
+-keepclassmembers class dev.ghost.** { *; }
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

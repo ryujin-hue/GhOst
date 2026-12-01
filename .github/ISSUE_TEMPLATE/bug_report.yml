@@ -1,0 +1,57 @@
+name: Laporan Bug
+description: Laporan pepijat atau regresi dalam GhOst
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih atas laporan anda. Jangan sertakan Webhook URL, token, atau data peribadi.
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Area"
+      options:
+        - Engine / sandbox
+        - Live View / input
+        - Discord notification
+        - Dashboard / UI
+        - CI/CD / release
+        - Lain-lain
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Versi GhOst"
+      placeholder: "1.0.15"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "Model peranti dan versi Android"
+      placeholder: "Pixel 7, Android 15 (API 35)"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: "Langkah reproduce"
+      description: "Langkah minimum untuk menghasilkan semula pepijat"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Log"
+      render: shell
+      description: "Output arahan adb logcat -s Ghost"
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Pengesahan"
+      options:
+        - label: "Saya tidak menyertakan maklumat peribadi atau rahsia dalam laporan ini."
+          required: true

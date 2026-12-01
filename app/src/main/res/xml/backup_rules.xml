@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude
+        domain="sharedpref"
+        path="ghost_app_lock.xml" />
+    <exclude
+        domain="database"
+        path="ghost.db" />
+</full-backup-content>
