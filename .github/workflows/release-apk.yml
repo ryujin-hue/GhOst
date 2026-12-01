@@ -144,7 +144,10 @@ jobs:
           set -euo pipefail
           APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           echo "APK=${APK}"
-          BUILD_TOOLS="$(ls -d "${ANDROID_HOME}"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools/36.0.0"
+          if [ ! -x "${BUILD_TOOLS}/apksigner" ]; then
+            BUILD_TOOLS="$(ls -d "${ANDROID_HOME}"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+          fi
           echo "BUILD_TOOLS=${BUILD_TOOLS}"
 
           "${BUILD_TOOLS}/aapt" dump badging "${APK}" \

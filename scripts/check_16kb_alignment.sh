@@ -5,7 +5,15 @@ set -euo pipefail
 APK="${1:?usage: check_16kb_alignment.sh <apk>}"
 
 if [ -z "${ZIPALIGN:-}" ]; then
-  BUILD_TOOLS="$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)"
+  BUILD_TOOLS=""
+  if [ -n "${ANDROID_HOME:-}" ]; then
+    for V in 36.0.0 35.0.1 35.0.0; do
+      if [ -x "${ANDROID_HOME}/build-tools/${V}" ]; then BUILD_TOOLS="${ANDROID_HOME}/build-tools/${V}"; break; fi
+    done
+  fi
+  if [ -z "${BUILD_TOOLS}" ]; then
+    BUILD_TOOLS="$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)"
+  fi
   if [ -n "${BUILD_TOOLS}" ]; then
     ZIPALIGN="${BUILD_TOOLS}/zipalign"
   else
