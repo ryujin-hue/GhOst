@@ -256,12 +256,12 @@ jobs:
             if [ -z "${SHA}" ]; then
               gh api "repos/${REPO}/contents/version.txt" \
                 -X PUT -f message="chore(version): ${VERSION_NAME} [skip ci]" \
-                -f content="$(printf '%s' '${VERSION_NAME}' | base64 -w0)" \
+                -f content="$(printf '%s' "${VERSION_NAME}" | base64 -w0)" \
                 -f branch="${GITHUB_REF_NAME}" && break
             else
               if gh api "repos/${REPO}/contents/version.txt" \
                 -X PUT -f message="chore(version): ${VERSION_NAME} [skip ci]" \
-                -f content="$(printf '%s' '${VERSION_NAME}' | base64 -w0)" \
+                -f content="$(printf '%s' "${VERSION_NAME}" | base64 -w0)" \
                 -f sha="${SHA}" -f branch="${GITHUB_REF_NAME}"; then
                 break
               fi
