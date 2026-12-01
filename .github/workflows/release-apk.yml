@@ -110,6 +110,8 @@ jobs:
       - name: Decode Release Keystore daripada Secrets
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
           if [ -z "${RELEASE_KEYSTORE_BASE64}" ]; then
