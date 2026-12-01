@@ -33,7 +33,7 @@ engineering; tiada fungsi anti-detect / bypass anti-cheat.
 
 | Komponen | Status |
 |---|---|
-| Repo private + CI/CD (auto-versioning, signing tetap, Release + changelog) | **Selesai & diverifikasi** - release `v1.1.0`, `v1.1.1` dan `v1.1.2` berjaya dibina & ditandatangani; sijil APK stabil (boleh pasang atas APK lama) |
+| Repo private + CI/CD (auto-versioning, signing tetap, Release + changelog) | **Selesai & diverifikasi** — setiap release bermula `v1.1.0` berjaya dibina, ditandatangani, disahkan sijil & 16 KB, dan boleh dipasang terus di atas APK lama |
 | Struktur multi-module (13 modul Gradle) | **Selesai** |
 | Branch protection (`main` / `develop`) | **Belum diaktifkan** - repo private memerlukan GitHub Pro/Team; repo ini berjalan pada plan Free (lihat [Nota had pelan GitHub](docs/01-blueprint-repo-ci.md#branch-protection-rules-diserahkan-melalui-ui-atau-cli)) |
 | Logo SVG rasmi + Android Adaptive Icon | **Selesai** (`assets/branding/ic_ghost_logo.svg`) |
