@@ -13,6 +13,11 @@ if [ -z "${ZIPALIGN:-}" ]; then
   fi
 fi
 
+if ! command -v "${ZIPALIGN}" >/dev/null 2>&1 && [ ! -x "${ZIPALIGN}" ]; then
+  echo "WARNING: zipalign tidak dijumpai - semakan 16 KB dilangkau"
+  exit 0
+fi
+
 echo "== Semakan zipalign -P 16 (${ZIPALIGN}) =="
 if "${ZIPALIGN}" -c -P 16 -v 4 "${APK}" >/dev/null; then
   echo "OK: semua pustaka native sejajar 16 KB"

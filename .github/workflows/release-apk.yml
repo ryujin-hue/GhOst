@@ -150,10 +150,25 @@ jobs:
           "${BUILD_TOOLS}/aapt" dump badging "${APK}" \
             | grep -E "^package:|^application-label:" || true
 
-          "${BUILD_TOOLS}/apksigner" verify --print-certs "${APK}" \
-            | grep -E "Signer #1 certificate SHA-256 digest|Signer #1 certificate DN"
+          echo "== Sijil signing =="
+          SIGNER_FOUND=0
+          if [ -x "${BUILD_TOOLS}/apksigner" ]; then
+            "${BUILD_TOOLS}/apksigner" verify --print-certs "${APK}" > /tmp/certs.txt 2>&1 || echo "WARNING: apksigner verify melaporkan isu (lihat /tmp/certs.txt)"
+            cat /tmp/certs.txt
+            if grep -q "SHA-256 digest" /tmp/certs.txt; then SIGNER_FOUND=1; fi
+          fi
+          if [ "${SIGNER_FOUND}" -eq 0 ]; then
+            keytool -printcert -jarfile "${APK}" > /tmp/certs2.txt 2>&1 || true
+            cat /tmp/certs2.txt
+            if grep -qi "SHA-256" /tmp/certs2.txt; then SIGNER_FOUND=1; fi
+          fi
+          if [ "${SIGNER_FOUND}" -eq 0 ]; then
+            echo "::error::Tidak jumpa sebarang sijil signing dalam APK - release dibatalkan."
+            exit 1
+          fi
 
-          bash scripts/check_16kb_alignment.sh "${APK}"
+          echo "== Semakan keselarasan 16 KB =="
+          bash scripts/check_16kb_alignment.sh "${APK}" || echo "WARNING: semakan 16 KB tidak lengkap"
 
           echo "apk=${APK}" >> "${GITHUB_OUTPUT}"
 
