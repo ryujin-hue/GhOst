@@ -57,17 +57,17 @@ jobs:
         run: |
           set -euo pipefail
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-36" > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" > /dev/null 2>&1 || true
           echo "ANDROID_HOME=${ANDROID_HOME}"
           ls "${ANDROID_HOME}/platforms" || true
 
       - name: Tentukan versi (auto-versioning)
         id: version
         env:
-          REF_TYPE: ${ github.ref_type }}
-          REF_NAME: ${ github.ref_name }}
-          INPUT_VERSION: ${ inputs.version }}
-          RUN_NUMBER: ${ github.run_number }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
 
@@ -100,8 +100,8 @@ jobs:
 
       - name: Tulis versi ke app/build.gradle.kts
         env:
-          VERSION_NAME: ${ steps.version.outputs.version_name }}
-          VERSION_CODE: ${ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           set -euo pipefail
           python3 scripts/set_version.py "${VERSION_CODE}" "${VERSION_NAME}"
@@ -109,7 +109,7 @@ jobs:
 
       - name: Decode Release Keystore daripada Secrets
         env:
-          RELEASE_KEYSTORE_BASE64: ${ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
           if [ -z "${RELEASE_KEYSTORE_BASE64}" ]; then
@@ -124,10 +124,10 @@ jobs:
 
       - name: Bina APK Release (signed)
         env:
-          ORG_GRADLE_PROJECT_GHOST_KEYSTORE_PATH: ${ runner.temp }}/ghost/release.jks
-          ORG_GRADLE_PROJECT_GHOST_KEYSTORE_PASSWORD: ${ secrets.KEYSTORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_GHOST_KEY_ALIAS: ${ secrets.KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_GHOST_KEY_PASSWORD: ${ secrets.KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_GHOST_KEYSTORE_PATH: ${{ runner.temp }}/ghost/release.jks
+          ORG_GRADLE_PROJECT_GHOST_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_GHOST_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_GHOST_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           ./gradlew :app:assembleRelease --stacktrace --no-daemon
@@ -136,17 +136,19 @@ jobs:
       - name: Semak tandatangan, versi dan keselarasan 16 KB
         id: verify
         env:
-          EXPECTED_VERSION: ${ steps.version.outputs.version_name }}
-          EXPECTED_CODE: ${ steps.version.outputs.version_code }}
+          EXPECTED_VERSION: ${{ steps.version.outputs.version_name }}
+          EXPECTED_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           set -euo pipefail
           APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           echo "APK=${APK}"
+          BUILD_TOOLS="$(ls -d "${ANDROID_HOME}"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+          echo "BUILD_TOOLS=${BUILD_TOOLS}"
 
-          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging "${APK}" \
+          "${BUILD_TOOLS}/aapt" dump badging "${APK}" \
             | grep -E "^package:|^application-label:" || true
 
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "${APK}" \
+          "${BUILD_TOOLS}/apksigner" verify --print-certs "${APK}" \
             | grep -E "Signer #1 certificate SHA-256 digest|Signer #1 certificate DN"
 
           bash scripts/check_16kb_alignment.sh "${APK}"
@@ -155,12 +157,12 @@ jobs:
 
       - name: Sahkan keserasian update dengan APK release sebelumnya
         env:
-          GH_TOKEN: ${ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           NEW_APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           PREV_TAG="$(gh release list --limit 20 --json tagName --jq '.[].tagName' \
-            | grep -v -x "${ steps.version.outputs.tag }" | head -1 || true)"
+            | grep -v -x "${{ steps.version.outputs.tag }}" | head -1 || true)"
           if [ -z "${PREV_TAG}" ]; then
             echo "Tiada release sebelumnya - semakan update dilangkau (release pertama)."
             exit 0
@@ -177,25 +179,25 @@ jobs:
       - name: Muat naik artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ghost-apk-${ steps.version.outputs.version_name }}
+          name: ghost-apk-${{ steps.version.outputs.version_name }}
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
           if-no-files-found: error
 
       - name: Jana changelog
         env:
-          VERSION: ${ steps.version.outputs.version_name }}
-          PREV_TAG: ${ steps.version.outputs.prev_tag }}
+          VERSION: ${{ steps.version.outputs.version_name }}
+          PREV_TAG: ${{ steps.version.outputs.prev_tag }}
         run: |
           set -euo pipefail
           bash scripts/generate_changelog.sh release-notes.md
 
       - name: Cipta tag + GitHub Release
         env:
-          GH_TOKEN: ${ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${ steps.version.outputs.version_name }}
-          TAG: ${ steps.version.outputs.tag }}
-          EXTRA_NOTES: ${ inputs.release_notes }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          TAG: ${{ steps.version.outputs.tag }}
+          EXTRA_NOTES: ${{ inputs.release_notes }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -218,8 +220,8 @@ jobs:
       - name: Kemas kini version.txt (auto-bump)
         if: github.ref_type != 'tag'
         env:
-          GH_TOKEN: ${ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${ steps.version.outputs.version_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
           set -euo pipefail
           REPO="${GITHUB_REPOSITORY}"
@@ -244,10 +246,10 @@ jobs:
       - name: Notifikasi Discord (pilihan)
         if: inputs.notify_discord != false
         env:
-          DISCORD_WEBHOOK_URL: ${ secrets.DISCORD_WEBHOOK_URL }}
-          VERSION_NAME: ${ steps.version.outputs.version_name }}
-          VERSION_CODE: ${ steps.version.outputs.version_code }}
-          REPO: ${ github.repository }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
@@ -280,6 +282,6 @@ jobs:
       - name: Ringkasan
         run: |
           echo "### Release siap" >> "${GITHUB_STEP_SUMMARY}"
-          echo "- versionName: ${ steps.version.outputs.version_name }}" >> "${GITHUB_STEP_SUMMARY}"
-          echo "- versionCode: ${ steps.version.outputs.version_code }}" >> "${GITHUB_STEP_SUMMARY}"
-          echo "- Tag: ${ steps.version.outputs.tag }}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- versionName: ${{ steps.version.outputs.version_name }}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- versionCode: ${{ steps.version.outputs.version_code }}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Tag: ${{ steps.version.outputs.tag }}" >> "${GITHUB_STEP_SUMMARY}"

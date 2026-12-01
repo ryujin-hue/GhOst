@@ -6,7 +6,15 @@ set -euo pipefail
 
 NEW_APK="${1:?usage: check_update_compatibility.sh <new.apk> <old.apk>}"
 OLD_APK="${2:?usage: check_update_compatibility.sh <new.apk> <old.apk>}"
-APKSIGNER="${APKSIGNER:-$ANDROID_HOME/build-tools/36.0.0/apksigner}"
+
+if [ -z "${APKSIGNER:-}" ]; then
+  BUILD_TOOLS="$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/* 2>/dev/null | sort -V | tail -1 || true)"
+  if [ -n "${BUILD_TOOLS}" ]; then
+    APKSIGNER="${BUILD_TOOLS}/apksigner"
+  else
+    APKSIGNER="apksigner"
+  fi
+fi
 
 cert_of() {
   "${APKSIGNER}" verify --print-certs "${1}" 2>/dev/null \
