@@ -229,10 +229,16 @@ jobs:
             printf '\n### Catatan tambahan\n\n%s\n' "${EXTRA_NOTES}" >> release-notes.md
           fi
 
-          gh release create "${TAG}" \
-            --title "GhOst ${VERSION_NAME}" \
-            --notes-file release-notes.md \
-            app/build/outputs/apk/release/*.apk
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            echo "Release ${TAG} sudah wujud - kemas kini asset sahaja."
+            gh release upload "${TAG}" app/build/outputs/apk/release/*.apk --clobber
+            gh release edit "${TAG}" --title "GhOst ${VERSION_NAME}" --notes-file release-notes.md
+          else
+            gh release create "${TAG}" \
+              --title "GhOst ${VERSION_NAME}" \
+              --notes-file release-notes.md \
+              app/build/outputs/apk/release/*.apk
+          fi
 
       - name: Kemas kini version.txt (auto-bump)
         if: github.ref_type != 'tag'
@@ -246,12 +252,12 @@ jobs:
             SHA="$(gh api "repos/${REPO}/contents/version.txt" --jq .sha 2>/dev/null || echo "")"
             if [ -z "${SHA}" ]; then
               gh api "repos/${REPO}/contents/version.txt" \
-                -X PUT -m "chore(version): ${VERSION_NAME} [skip ci]" \
+                -X PUT -f message="chore(version): ${VERSION_NAME} [skip ci]" \
                 -f content="$(printf '%s' '${VERSION_NAME}' | base64 -w0)" \
                 -f branch="${GITHUB_REF_NAME}" && break
             else
               if gh api "repos/${REPO}/contents/version.txt" \
-                -X PUT -m "chore(version): ${VERSION_NAME} [skip ci]" \
+                -X PUT -f message="chore(version): ${VERSION_NAME} [skip ci]" \
                 -f content="$(printf '%s' '${VERSION_NAME}' | base64 -w0)" \
                 -f sha="${SHA}" -f branch="${GITHUB_REF_NAME}"; then
                 break
