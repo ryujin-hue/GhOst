@@ -29,6 +29,23 @@ Aplikasi ini dibina sepenuhnya di atas **enjin virtualisasi open-source** (lihat
 [Penilaian Enjin](docs/06-engine-evaluation.md)). Tiada kod proprietari digunakan atau di-reverse
 engineering; tiada fungsi anti-detect / bypass anti-cheat.
 
+## 1.1 Status Implementasi (2026-12-02)
+
+| Komponen | Status |
+|---|---|
+| Repo private + CI/CD (auto-versioning, signing tetap, Release + changelog) | **Selesai & diverifikasi** - release `v1.1.0` dan `v1.1.1` berjaya dibina & ditandatangani |
+| Struktur multi-module (13 modul Gradle) | **Selesai** |
+| Logo SVG rasmi + Android Adaptive Icon | **Selesai** (`assets/branding/ic_ghost_logo.svg`) |
+| `:core`, `:core:database`, `:core:datastore`, `:core:network`, `:core:security` | **Selesai** |
+| `:discord` (embed, barian Room, rate-limit 429, backoff, worker) | **Selesai** |
+| `:liveview` (VirtualDisplay, pemetaan koordinat, input injection) | **Selesai** (adapter enjin belum) |
+| `:engine` | **Kontrak + adapter placebo** - enjin BlackBox perlu di-vendor (Fasa 1, M1-1) |
+| UI Compose (`:feature-*`) | **Selesai** (kerangka + ViewModel) |
+| Enjin virtualisasi sebenar (install/clone/jalankan aplikasi) | **Belum** - lihat [Roadmap M1-1..M1-6](docs/07-roadmap.md) |
+
+> APK yang dibina kini ialah *shell* aplikasi GhOst: UI, pangkalan data, sistem notifikasi
+> Discord dan infrastruktur Live View sudah berfungsi; fungsi virtualisasi aplikasi memerlukan
+> modul enjin. Rujukan integrasi: [Penilaian Enjin](docs/06-engine-evaluation.md).
 ## 2. Ciri (MVP)
 
 | Domain | Ciri |
