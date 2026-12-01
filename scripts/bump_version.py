@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Naik taraf versi semantik berdasarkan commit Conventional Commits.
 
-Peraturan:
+Peraturan (sebenar digunakan):
   feat:                    -> minor
-  fix / perf / chore:      -> patch
   feat! / BREAKING CHANGE: -> major
-  docs / ci / test / build -> tiada perubahan
+  apa-apa commit lain      -> patch
+
+Nota: setiap push ke `main` mencetuskan `release-apk.yml`, jadi setiap push
+menghasilkan release baharu dengan versionName yang menaik secara monoton.
+Commit berlabel `[skip ci]` (contohnya auto-bump `version.txt`) dilangkau.
 
 Keluaran: versi baharu dicetak ke stdout.
 """

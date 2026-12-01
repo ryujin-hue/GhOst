@@ -7,8 +7,8 @@
 **Multi-instance app container untuk Android** — jalankan beberapa instance bagi aplikasi yang
 sama, secara serentak, dengan data dan persekitaran yang terasing sepenuhnya.
 
-[![CI](https://github.com/OWNER/GhOst/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/GhOst/actions/workflows/ci.yml)
-[![Release APK](https://github.com/OWNER/GhOst/actions/workflows/release-apk.yml/badge.svg)](https://github.com/OWNER/GhOst/actions/workflows/release-apk.yml)
+[![CI](https://github.com/ryujin-hue/GhOst/actions/workflows/ci.yml/badge.svg)](https://github.com/ryujin-hue/GhOst/actions/workflows/ci.yml)
+[![Release APK](https://github.com/ryujin-hue/GhOst/actions/workflows/release-apk.yml/badge.svg)](https://github.com/ryujin-hue/GhOst/actions/workflows/release-apk.yml)
 
 > **Status:** Blueprint + pelan pelaksanaan; scaffold kod sedia untuk dibina.
 > **Rujukan kod:** `docs/` — mulakan dengan [docs/README.md](docs/README.md).
@@ -33,8 +33,9 @@ engineering; tiada fungsi anti-detect / bypass anti-cheat.
 
 | Komponen | Status |
 |---|---|
-| Repo private + CI/CD (auto-versioning, signing tetap, Release + changelog) | **Selesai & diverifikasi** - release `v1.1.0` dan `v1.1.1` berjaya dibina & ditandatangani |
+| Repo private + CI/CD (auto-versioning, signing tetap, Release + changelog) | **Selesai & diverifikasi** - release `v1.1.0`, `v1.1.1` dan `v1.1.2` berjaya dibina & ditandatangani; sijil APK stabil (boleh pasang atas APK lama) |
 | Struktur multi-module (13 modul Gradle) | **Selesai** |
+| Branch protection (`main` / `develop`) | **Belum diaktifkan** - repo private memerlukan GitHub Pro/Team; repo ini berjalan pada plan Free (lihat [Nota had pelan GitHub](docs/01-blueprint-repo-ci.md#branch-protection-rules-diserahkan-melalui-ui-atau-cli)) |
 | Logo SVG rasmi + Android Adaptive Icon | **Selesai** (`assets/branding/ic_ghost_logo.svg`) |
 | `:core`, `:core:database`, `:core:datastore`, `:core:network`, `:core:security` | **Selesai** |
 | `:discord` (embed, barian Room, rate-limit 429, backoff, worker) | **Selesai** |
@@ -85,7 +86,7 @@ backup-restore, import APK/XAPK, multi-webhook + Discord Bot, log viewer) ada di
 
 ## 4. Mula Pantas
 
-    git clone https://github.com/OWNER/GhOst.git
+    git clone https://github.com/ryujin-hue/GhOst.git
     cd GhOst
     cp local.properties.example local.properties   # SDK path
     ./gradlew :app:assembleDebug

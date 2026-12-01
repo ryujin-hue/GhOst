@@ -5,7 +5,7 @@ oleh CI *pipeline* supaya tiada masa terbuang.
 
 ## 1. Persediaan
 
-    git clone git@github.com:OWNER/GhOst.git
+    git clone git@github.com:ryujin-hue/GhOst.git
     cd GhOst
     cp local.properties.example local.properties
     ./gradlew :app:assembleDebug
@@ -37,6 +37,8 @@ Branch protection (Settings → Branches):
 
 Jenis yang diterima: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`.
 Corak `feat(...)` dikesan oleh `scripts/bump_version.py` untuk menentukan naik taraf versi.
+Kesan versi: `feat` → minor, `feat!` / "BREAKING CHANGE" → major, jenis lain → patch.
+Setiap push ke `main` mencetuskan `release-apk.yml` dan menghasilkan release baharu.
 
 ## 4. Kualiti kod (wajib sebelum PR)
 

@@ -108,7 +108,7 @@ Prinsip reka bentuk:
 
 ```bash
 #:main - wajib PR + 1 approval + CI hijau + tiada force push
-gh api -X PUT repos/OWNER/GhOst/branches/main/protection \
+gh api -X PUT repos/ryujin-hue/GhOst/branches/main/protection \
   -F required_pull_request_reviews='{"required_approving_review_count":1,"dismiss_stale_reviews":true}' \
   -F required_status_checks='{"strict":true,"contexts":["Build + test + lint"]}' \
   -F enforce_admins=true \
@@ -117,7 +117,7 @@ gh api -X PUT repos/OWNER/GhOst/branches/main/protection \
   -F allow_deletions=false
 
 #:develop - wajib PR + CI hijau
-gh api -X PUT repos/OWNER/GhOst/branches/develop/protection \
+gh api -X PUT repos/ryujin-hue/GhOst/branches/develop/protection \
   -F required_pull_request_reviews='{"required_approving_review_count":0}' \
   -F required_status_checks='{"strict":true,"contexts":["Build + test + lint"]}' \
   -F enforce_admins=false \
@@ -131,6 +131,20 @@ Tetapan UI: *Settings → Branches → Add rule*. Pastikan juga:
 - **Require signed commits** (pilihan tetapi disyorkan untuk `main`).
 - **Restrict deletions / force pushes**: ON.
 - **Do not allow bypassing the above settings** (termasuk admin) untuk `main`.
+
+> **Nota had pelan GitHub (penting):** branch protection untuk repo **private** hanya tersedia pada
+> GitHub **Pro / Team / Enterprise**. Pada akaun **Free**, API `branches/main/protection` memulangkan
+> `403 — Upgrade to GitHub Pro to use this feature`, jadi rules di atas **belum** diaktifkan untuk repo
+> ini. Laluan penyelesaian:
+>
+> - **Paling cepat:** naik taraf ke GitHub Pro/Team — blok `gh api` di atas terus berfungsi tanpa ubah suai.
+> - **Alternatif moden:** GitHub **Rulesets** (Settings → Rules → Rulesets) — tetap memerlukan plan berbayar.
+> - **Plan Free buat masa ini:** `main` dilindungi secara *konvensyen* — semua kerja harian berlaku pada
+>   `develop`, dan sebarang perubahan ke `main` dibuat melalui PR yang wajib sah, dengan job
+>   `Build + test + lint` hijau sebelum *merge*.
+>
+> Kesan terhad kepada tadbir repo sahaja; tiada apa-apa pada laluan CI/CD — *release* tetap
+> dijalankan oleh `release-apk.yml` apabila `main` menerima push.
 
 ---
 
@@ -175,21 +189,21 @@ Simpan `release.jks` di tempat selamat (password manager / secret vault) **bukan
 ### 5.3 Memuat naik ke GitHub Secrets
 
     # 5.3.1 Base64 (single line, tanpa newline)
-    base64 -w 0 release.jks | gh secret set RELEASE_KEYSTORE_BASE64 --repo OWNER/GhOst
+    base64 -w 0 release.jks | gh secret set RELEASE_KEYSTORE_BASE64 --repo ryujin-hue/GhOst
 
     # 5.3.2 Secret lain
-    gh secret set KEYSTORE_PASSWORD --repo OWNER/GhOst
-    gh secret set KEY_ALIAS        --repo OWNER/GhOst
-    gh secret set KEY_PASSWORD     --repo OWNER/GhOst
-    gh secret set DISCORD_WEBHOOK_URL --repo OWNER/GhOst   # pilihan
+    gh secret set KEYSTORE_PASSWORD --repo ryujin-hue/GhOst
+    gh secret set KEY_ALIAS        --repo ryujin-hue/GhOst
+    gh secret set KEY_PASSWORD     --repo ryujin-hue/GhOst
+    gh secret set DISCORD_WEBHOOK_URL --repo ryujin-hue/GhOst   # pilihan
 
     # 5.3.3 Semak
-    gh secret list --repo OWNER/GhOst
+    gh secret list --repo ryujin-hue/GhOst
 
 ### 5.4 Putaran dasar rahsia
 
-    gh secret set KEYSTORE_PASSWORD --repo OWNER/GhOst
-    gh secret set KEY_PASSWORD     --repo OWNER/GhOst
+    gh secret set KEYSTORE_PASSWORD --repo ryujin-hue/GhOst
+    gh secret set KEY_PASSWORD     --repo ryujin-hue/GhOst
 
 > **Penting:** kunci yang sama mesti digunakan untuk **semua** release. Jika kunci ditukar,
 > semua pengguna perlu *uninstall* sebelum memasang APK baharu (lihat
@@ -216,9 +230,14 @@ Simpan `release.jks` di tempat selamat (password manager / secret vault) **bukan
 | Commit | Kesan versi |
 |---|---|
 | `feat: ...` | naik taraf **minor** |
-| `fix:` / `perf:` | naik taraf **patch** |
 | `feat!:` atau "BREAKING CHANGE" | naik taraf **major** |
-| `docs:` / `chore:` / `ci:` | tiada perubahan |
+| `fix:` / `perf:` / `chore:` / `docs:` / `ci:` / `build:` / `test:` | naik taraf **patch** |
+
+> **Kontrak CI:** setiap push ke `main` mencetuskan `release-apk.yml` dan menghasilkan
+> **release baharu** dengan `versionName` menaik secara monoton — itulah sebabnya `versionCode`
+> diambil daripada `github.run_number` dan bukan daripada `versionName`. Commit berlabel
+> `[skip ci]` (contohnya auto-bump `version.txt`) dilangkau dan tidak menghasilkan release,
+> jadi tiada gelung tak terhingga antara bump dan release.
 
 ### 6.2 Penulisan terus ke `build.gradle.kts`
 
@@ -331,7 +350,7 @@ Payload dihantar oleh `curl` selepas release berjaya:
       "username": "GhOst CI",
       "embeds": [{
         "title": "APK Release Dibina",
-        "description": "**[OWNER/GhOst](https://github.com/OWNER/GhOst/releases/tag/v1.0.15)** telah membina APK baharu.",
+        "description": "**[ryujin-hue/GhOst](https://github.com/ryujin-hue/GhOst/releases/tag/v1.0.15)** telah membina APK baharu.",
         "color": 3066993,
         "fields": [
           { "name": "Versi", "value": "1.0.15", "inline": true },

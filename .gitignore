@@ -57,3 +57,7 @@ Thumbs.db
 *.log
 tmp/
 temp/
+
+# ===== Python (skrip CI) =====
+__pycache__/
+*.py[cod]
