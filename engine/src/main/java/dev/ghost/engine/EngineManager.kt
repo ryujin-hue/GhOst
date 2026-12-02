@@ -74,8 +74,8 @@ class EngineManager @Inject constructor(
     suspend fun isRunning(instanceId: Long): Boolean = engine.isRunning(instanceId)
 
     /**
-     * Tabri korrent (b是多少) -dilindungi: jika instance crash terlalu kerap,
-     * auto-restart dihentikan untuk mengelakkan crash-loop.
+     * Crash handling is guarded: an instance that crashes too often is no longer
+     * auto-restarted, preventing a crash loop.
      */
     private suspend fun handleEngineEvent(event: EngineEvent) {
         when (event) {
@@ -97,6 +97,7 @@ class EngineManager @Inject constructor(
                 instanceDao.registerCrash(event.instanceId, InstanceStatus.CRASHED)
                 val instance = instanceDao.getById(event.instanceId)?.toDomain() ?: return
                 if (instance.autoRestart && canAutoRestart(instance.id)) {
+                    // Brief backoff so the failed process has fully exited.
                     delay(1_500)
                     start(instance)
                 }

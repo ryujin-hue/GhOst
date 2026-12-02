@@ -36,4 +36,6 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     ksp(libs.dagger.compiler)
+
+    testImplementation(libs.junit)
 }

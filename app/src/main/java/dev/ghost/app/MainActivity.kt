@@ -1,10 +1,15 @@
 package dev.ghost.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.fragment.app.FragmentActivity
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -16,14 +21,33 @@ import dev.ghost.feature.settings.SettingsScreen
 import dev.ghost.ui.theme.GhostTheme
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            GhostTheme {
-                GhostApp()
+            val rootViewModel: RootViewModel = hiltViewModel()
+            val settings by rootViewModel.settings.collectAsStateWithLifecycle()
+            val lockState by rootViewModel.lockState.collectAsStateWithLifecycle()
+
+            val darkTheme = when (settings.theme) {
+                dev.ghost.core.datastore.ThemeMode.DARK -> true
+                dev.ghost.core.datastore.ThemeMode.LIGHT -> false
+                dev.ghost.core.datastore.ThemeMode.SYSTEM ->
+                    androidx.compose.foundation.isSystemInDarkTheme()
+            }
+
+            GhostTheme(darkTheme = darkTheme) {
+                if (lockState.locked) {
+                    LockScreen(viewModel = rootViewModel)
+                } else {
+                    GhostApp()
+                }
+            }
+
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                rootViewModel.onAppBackgrounded()
             }
         }
     }
@@ -49,7 +73,12 @@ fun GhostApp() {
             )
         }
         composable(Routes.INSTANCES) { InstancesScreen() }
-        composable(Routes.SETTINGS) { SettingsScreen() }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                versionName = BuildConfig.VERSION_NAME,
+                versionCode = BuildConfig.VERSION_CODE
+            )
+        }
         composable(Routes.NOTIFICATIONS) { NotificationsScreen() }
     }
 }

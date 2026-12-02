@@ -47,10 +47,10 @@ class GhostForegroundService : Service() {
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Instance GhOst",
+            "GhOst instances",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Menunjukkan instance maya yang sedang berjalan"
+            description = "Shows virtual instances that are running"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -58,8 +58,8 @@ class GhostForegroundService : Service() {
 
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("GhOst aktif")
-            .setContentText("Instance maya berjalan")
+            .setContentTitle("GhOst is running")
+            .setContentText("Virtual instances are active")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)

@@ -7,7 +7,7 @@ import dev.ghost.discord.model.DiscordWebhookPayload
 import java.time.Instant
 
 /**
- * Membina payload Discord Embed bagi setiap event.
+ * Builds the Discord embed payload for each event type.
  */
 class DiscordEventFactory(
     private val appVersion: String = "dev"
@@ -26,7 +26,7 @@ class DiscordEventFactory(
             .color(type.color)
             .footer("GhOst $appVersion")
             .timestamp(timestampIso)
-            .field("Aplikasi", appLabel, inline = true)
+            .field("App", appLabel, inline = true)
             .field("Event", type.eventName, inline = true)
 
         extraFields.forEach { (key, value) -> builder.field(key, value, inline = true) }
@@ -54,37 +54,37 @@ class DiscordEventFactory(
     )
 
     private fun titleFor(type: DiscordEventType): String = when (type) {
-        DiscordEventType.INSTANCE_STARTED -> "Instance mula berjalan"
-        DiscordEventType.INSTANCE_STOPPED -> "Instance dihentikan"
-        DiscordEventType.INSTANCE_CRASHED -> "Instance mengalami crash"
-        DiscordEventType.APP_CLONED -> "Aplikasi berjaya di-clone"
-        DiscordEventType.LIVE_VIEW_STARTED -> "Live View bermula"
-        DiscordEventType.LIVE_VIEW_STOPPED -> "Live View berhenti"
-        DiscordEventType.BACKUP_SUCCESS -> "Backup berjaya"
-        DiscordEventType.BACKUP_FAILED -> "Backup gagal"
-        DiscordEventType.UPDATE_AVAILABLE -> "Kemas kini tersedia"
+        DiscordEventType.INSTANCE_STARTED -> "Instance started"
+        DiscordEventType.INSTANCE_STOPPED -> "Instance stopped"
+        DiscordEventType.INSTANCE_CRASHED -> "Instance crashed"
+        DiscordEventType.APP_CLONED -> "App cloned"
+        DiscordEventType.LIVE_VIEW_STARTED -> "Live View started"
+        DiscordEventType.LIVE_VIEW_STOPPED -> "Live View stopped"
+        DiscordEventType.BACKUP_SUCCESS -> "Backup succeeded"
+        DiscordEventType.BACKUP_FAILED -> "Backup failed"
+        DiscordEventType.UPDATE_AVAILABLE -> "Update available"
     }
 
     private fun descriptionFor(type: DiscordEventType, instance: Instance): String = when (type) {
         DiscordEventType.INSTANCE_STARTED ->
-            "Instance **${instance.displayName}** telah dimulakan dan sedia digunakan."
+            "Instance **${instance.displayName}** was started and is ready to use."
 
         DiscordEventType.INSTANCE_STOPPED ->
-            "Instance **${instance.displayName}** telah dihentikan secara normal."
+            "Instance **${instance.displayName}** stopped normally."
 
         DiscordEventType.INSTANCE_CRASHED ->
-            "Instance **${instance.displayName}** terhenti secara tidak dijangka " +
-                "(cratch count: ${instance.crashCount})."
+            "Instance **${instance.displayName}** stopped unexpectedly " +
+                "(crash count: ${instance.crashCount})."
 
         DiscordEventType.APP_CLONED ->
-            "Aplikasi **${instance.appLabel}** telah di-clone sebagai instance baharu."
+            "App **${instance.appLabel}** was cloned as a new instance."
 
         DiscordEventType.LIVE_VIEW_STARTED ->
-            "Preview langsung untuk **${instance.displayName}** dimulakan."
+            "Live preview for **${instance.displayName}** started."
 
         DiscordEventType.LIVE_VIEW_STOPPED ->
-            "Preview langsung untuk **${instance.displayName}** dihentikan."
+            "Live preview for **${instance.displayName}** stopped."
 
-        else -> "Event **${type.eventName}** untuk **${instance.displayName}**."
+        else -> "Event **${type.eventName}** for **${instance.displayName}**."
     }
 }

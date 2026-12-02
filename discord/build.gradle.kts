@@ -31,6 +31,7 @@ kotlin {
 dependencies {
     api(project(":core"))
     api(project(":core:database"))
+    api(project(":core:datastore"))
     api(project(":core:network"))
     api(project(":core:security"))
 

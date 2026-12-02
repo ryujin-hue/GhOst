@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">GhOst</string>
-    <string name="notification_channel_instances">Instance GhOst</string>
+    <string name="notification_channel_instances">GhOst instances</string>
 </resources>

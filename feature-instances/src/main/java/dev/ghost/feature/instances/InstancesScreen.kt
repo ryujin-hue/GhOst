@@ -13,10 +13,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,9 +31,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun InstancesScreen(viewModel: InstancesViewModel = hiltViewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val error by viewModel.errors.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(error) {
+        val message = error ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.dismissError()
+    }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Aplikasi") }) }
+        topBar = { TopAppBar(title = { Text("Apps") }) },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -46,7 +59,7 @@ fun InstancesScreen(viewModel: InstancesViewModel = hiltViewModel()) {
                         Column {
                             Text(app.label, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${app.cloneCount} instance",
+                                "${app.cloneCount} instances",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -54,8 +67,7 @@ fun InstancesScreen(viewModel: InstancesViewModel = hiltViewModel()) {
                             onClick = {
                                 viewModel.clone(
                                     packageName = app.packageName,
-                                    appLabel = app.label,
-                                    dataDir = "/data/user/0/dev.ghost.app/instances/${app.packageName}"
+                                    appLabel = app.label
                                 )
                             }
                         ) {

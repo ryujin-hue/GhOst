@@ -3,7 +3,6 @@ package dev.ghost.liveview
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import android.view.InputDevice
 import android.view.InputEvent
 import android.view.MotionEvent
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -12,17 +11,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Penghantar input ke display maya.
+ * Delivers input events to the virtual display.
  *
- * Strategi dua laluan:
- *  1. [SystemInputTransport] - menggunakan InputManager tersembunyi
+ * Two strategies:
+ *  1. [SystemInputTransport] - uses the hidden InputManager API
  *     (InputEvent.setDisplayId + IInputManager.injectInputEvent).
- *  2. [EngineInputTransport] - menyerahkan event kepada enjin virtual
- *     (saluran input dalam proses maya), yang lebih stabil pada Android 15/16
- *     kerana tidak bergantung pada hidden API.
+ *  2. [InputTransport] supplied by the engine - hands events to the virtual
+ *     engine's in-process input channel, which is more reliable on Android
+ *     15/16 because it does not depend on hidden APIs.
  */
 interface InputTransport {
     fun injectTap(displayId: Int, x: Int, y: Int): Boolean
+
     fun injectSwipe(
         displayId: Int,
         x1: Int,
@@ -36,7 +36,7 @@ interface InputTransport {
 }
 
 /**
- * Peloriginally suntikan melalui hidden API InputManager.
+ * Injection through the hidden InputManager API.
  */
 class SystemInputTransport(context: Context) : InputTransport {
 
@@ -139,13 +139,13 @@ class SystemInputTransport(context: Context) : InputTransport {
             applyDisplayId(event, displayId)
             val method = injectMethod
             if (method == null) {
-                Log.w(TAG, "injectInputEvent tidak tersedia (hidden API disekat)")
+                Log.w(TAG, "injectInputEvent unavailable (hidden API blocked)")
                 false
             } else {
                 method.invoke(inputManager, event, INJECT_MODE_ASYNC) != null
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Suntikan input gagal: ${e.message}")
+            Log.w(TAG, "Input injection failed: ${e.message}")
             false
         } finally {
             event.recycle()
@@ -162,27 +162,7 @@ class SystemInputTransport(context: Context) : InputTransport {
 }
 
 /**
- * Saluran input yang€” serahkan kepada enjin virtual.
- *
- * Implementasi sebenar dipasang bersama modul enjin; tanpa enjin,
- * suntikan input akan melaporkan kegagalan dengan jelas.
- */
-class EngineInputTransport : InputTransport {
-    override fun injectTap(displayId: Int, x: Int, y: Int): Boolean = false
-    override fun injectSwipe(
-        displayId: Int,
-        x1: Int,
-        y1: Int,
-        x2: Int,
-        y2: Int,
-        durationMs: Int
-    ): Boolean = false
-
-    override fun injectLongPress(displayId: Int, x: Int, y: Int, durationMs: Int): Boolean = false
-}
-
-/**
- * Fasad input yang mencuba laluan sistem dahulu, kemudian enjin.
+ * Facade that tries the system path first, then the engine transport.
  */
 @Singleton
 class InputInjector @Inject constructor(
@@ -190,15 +170,19 @@ class InputInjector @Inject constructor(
 ) {
 
     private val systemTransport = SystemInputTransport(context)
-    private var engineTransport: InputTransport = EngineInputTransport()
+    private var engineTransport: InputTransport? = null
 
-    fun setEngineTransport(transport: InputTransport) {
+    /**
+     * Registers the engine-owned input channel. Called by the engine adapter
+     * once the virtual process is running.
+     */
+    fun setEngineTransport(transport: InputTransport?) {
         engineTransport = transport
     }
 
     fun tap(displayId: Int, x: Int, y: Int): Boolean =
         systemTransport.injectTap(displayId, x, y) ||
-            engineTransport.injectTap(displayId, x, y)
+            (engineTransport?.injectTap(displayId, x, y) ?: false)
 
     fun swipe(
         displayId: Int,
@@ -209,9 +193,9 @@ class InputInjector @Inject constructor(
         durationMs: Int = 300
     ): Boolean =
         systemTransport.injectSwipe(displayId, x1, y1, x2, y2, durationMs) ||
-            engineTransport.injectSwipe(displayId, x1, y1, x2, y2, durationMs)
+            (engineTransport?.injectSwipe(displayId, x1, y1, x2, y2, durationMs) ?: false)
 
     fun longPress(displayId: Int, x: Int, y: Int, durationMs: Int = 600): Boolean =
         systemTransport.injectLongPress(displayId, x, y, durationMs) ||
-            engineTransport.injectLongPress(displayId, x, y, durationMs)
+            (engineTransport?.injectLongPress(displayId, x, y, durationMs) ?: false)
 }

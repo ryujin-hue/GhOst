@@ -57,4 +57,7 @@ interface InstanceDao {
 
     @Query("UPDATE instances SET groupId = :groupId WHERE id = :id")
     suspend fun assignGroup(id: Long, groupId: Long?)
+
+    @Query("UPDATE instances SET pinned = :pinned WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean)
 }

@@ -78,14 +78,14 @@ class NotificationsViewModel @Inject constructor(
             if (url.isNullOrBlank()) return@launch
             val payload = eventFactory.payload(
                 type = DiscordEventType.INSTANCE_STARTED,
-                appLabel = "Ujian",
-                description = "Ujian webhook GhOst - ${timeProvider.nowMillis()}"
+                appLabel = "Test",
+                description = "GhOst webhook test - ${timeProvider.nowMillis()}"
             )
             val outcome = sender.send(url, payload)
             val message = when (outcome) {
-                is SendOutcome.Success -> "Berjaya dihantar"
-                is SendOutcome.RetryAfter -> "Rate limited (${outcome.seconds}s)"
-                is SendOutcome.Failure -> "Gagal: ${outcome.message}"
+                is SendOutcome.Success -> "Delivered successfully"
+                is SendOutcome.RetryAfter -> "Rate limited (retry in ${outcome.seconds}s)"
+                is SendOutcome.Failure -> "Failed: ${outcome.message}"
             }
             webhookDao.markError(webhookId, timeProvider.nowMillis(), message)
         }

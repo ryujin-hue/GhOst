@@ -73,6 +73,10 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    fun togglePinned(instance: Instance) {
+        viewModelScope.launch { instanceDao.setPinned(instance.id, !instance.pinned) }
+    }
+
     fun startGroup(groupId: Long) {
         viewModelScope.launch {
             uiState.value.instances

@@ -14,9 +14,9 @@ import dev.ghost.discord.model.DiscordJson
 import dev.ghost.discord.model.DiscordWebhookPayload
 
 /**
- * Worker yang mengosongkan barisan notifikasi Discord.
+ * Worker that drains the durable Discord notification queue.
  *
- * Mengendalikan HTTP 429 (rate limit), backoff eksponen, dan ralat kekal.
+ * Handles HTTP 429 (rate limit), exponential backoff and permanent failures.
  */
 @HiltWorker
 class DiscordDeliveryWorker @AssistedInject constructor(
@@ -45,7 +45,7 @@ class DiscordDeliveryWorker @AssistedInject constructor(
         for (event in pending) {
             val webhookId = event.webhookId
             if (webhookId == null) {
-                eventDao.markFailed(event.id, NotificationDeliveryStatus.FAILED, "Tiada webhook")
+                eventDao.markFailed(event.id, NotificationDeliveryStatus.FAILED, "No webhook configured")
                 continue
             }
 
@@ -54,14 +54,14 @@ class DiscordDeliveryWorker @AssistedInject constructor(
                 eventDao.markFailed(
                     event.id,
                     NotificationDeliveryStatus.SKIPPED,
-                    "Webhook dilumpuhkan atau dipadam"
+                    "Webhook is disabled or was deleted"
                 )
                 continue
             }
 
             if (!rateLimiter.tryAcquire(webhookId, webhook.rateLimitPerMinute)) {
                 val wait = rateLimiter.millisUntilAvailable(webhookId, webhook.rateLimitPerMinute)
-                eventDao.markRetry(event.id, "Rate limit", timeProvider.nowMillis() + wait)
+                eventDao.markRetry(event.id, "Rate limited", timeProvider.nowMillis() + wait)
                 retryLater = true
                 continue
             }
@@ -71,7 +71,7 @@ class DiscordDeliveryWorker @AssistedInject constructor(
                 eventDao.markFailed(
                     event.id,
                     NotificationDeliveryStatus.FAILED,
-                    "Tidak dapat decrypt URL webhook"
+                    "Unable to decrypt the webhook URL"
                 )
                 continue
             }
@@ -81,7 +81,7 @@ class DiscordDeliveryWorker @AssistedInject constructor(
             }.getOrNull()
 
             if (payload == null) {
-                eventDao.markFailed(event.id, NotificationDeliveryStatus.FAILED, "Payload rosak")
+                eventDao.markFailed(event.id, NotificationDeliveryStatus.FAILED, "Corrupt notification payload")
                 continue
             }
 
@@ -98,7 +98,7 @@ class DiscordDeliveryWorker @AssistedInject constructor(
                 is SendOutcome.RetryAfter -> {
                     eventDao.markRetry(
                         event.id,
-                        "HTTP 429, tunggu ${outcome.seconds}s",
+                        "HTTP 429, retry in ${outcome.seconds}s",
                         timeProvider.nowMillis() + outcome.seconds * 1000L
                     )
                     retryLater = true

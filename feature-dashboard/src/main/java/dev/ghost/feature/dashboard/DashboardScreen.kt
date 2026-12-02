@@ -2,25 +2,30 @@ package dev.ghost.feature.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -50,13 +55,13 @@ fun DashboardScreen(
                 title = { Text("GhOst") },
                 actions = {
                     IconButton(onClick = onOpenInstances) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Aplikasi")
+                        Icon(Icons.Filled.PlayArrow, contentDescription = "Apps")
                     }
                     IconButton(onClick = onOpenNotifications) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Notifikasi")
+                        Icon(Icons.Filled.Notifications, contentDescription = "Notifications")
                     }
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Stop, contentDescription = "Tetapan")
+                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
                     }
                 }
             )
@@ -66,20 +71,21 @@ fun DashboardScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 AssistChip(
                     onClick = viewModel::startAll,
-                    label = { Text("Start semua (${state.runningCount})") }
+                    label = { Text("Start all (${state.runningCount})") }
                 )
                 AssistChip(
                     onClick = viewModel::stopAll,
-                    label = { Text("Stop semua") }
+                    label = { Text("Stop all") }
                 )
                 if (state.crashedCount > 0) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text("Crash: ${state.crashedCount}") }
+                    StatusBadge(
+                        label = "Crashed: ${state.crashedCount}",
+                        color = Color(0xFFE74C3C)
                     )
                 }
             }
@@ -90,25 +96,23 @@ fun DashboardScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    Text("No instances yet", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Belum ada instance",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "Clone aplikasi daripada tab Aplikasi untuk bermula.",
+                        "Clone an app from the Apps tab to get started.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
             } else {
                 LazyColumn(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.instances, key = { it.id }) { instance ->
                         InstanceCard(
                             instance = instance,
                             onStart = { viewModel.start(instance) },
-                            onStop = { viewModel.stop(instance) }
+                            onStop = { viewModel.stop(instance) },
+                            onTogglePin = { viewModel.togglePinned(instance) }
                         )
                     }
                 }
@@ -121,7 +125,8 @@ fun DashboardScreen(
 private fun InstanceCard(
     instance: Instance,
     onStart: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onTogglePin: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -135,12 +140,16 @@ private fun InstanceCard(
             ) {
                 Column {
                     Text(instance.displayName, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        instance.packageName,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text(instance.packageName, style = MaterialTheme.typography.bodySmall)
                 }
-                StatusChip(instance.status)
+                StatusBadge(label = instance.status.name, color = instance.status.color)
+            }
+
+            if (instance.status == InstanceStatus.RUNNING) {
+                LivePreviewCard(
+                    instanceId = instance.id,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
             }
 
             Row(
@@ -150,34 +159,44 @@ private fun InstanceCard(
             ) {
                 if (instance.status.isActive) {
                     IconButton(onClick = onStop) {
-                        Icon(Icons.Filled.Stop, contentDescription = "Hentikan")
+                        Icon(Icons.Filled.Stop, contentDescription = "Stop")
                     }
                 } else {
                     IconButton(onClick = onStart) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Mula")
+                        Icon(Icons.Filled.PlayArrow, contentDescription = "Start")
                     }
                 }
-                FilterChip(
-                    selected = instance.pinned,
-                    onClick = {},
-                    label = { Text("Pinned") }
-                )
+                IconButton(onClick = onTogglePin) {
+                    Icon(
+                        imageVector = if (instance.pinned) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = if (instance.pinned) "Unpin" else "Pin"
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StatusChip(status: InstanceStatus) {
-    val color = when (status) {
+private fun StatusBadge(label: String, color: Color) {
+    Surface(
+        color = color.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(50)
+    ) {
+        Text(
+            text = label,
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+private val InstanceStatus.color: Color
+    get() = when (this) {
         InstanceStatus.RUNNING -> Color(0xFF2ECC71)
         InstanceStatus.CRASHED -> Color(0xFFE74C3C)
         InstanceStatus.STARTING, InstanceStatus.STOPPING -> Color(0xFFF1C40F)
         InstanceStatus.STOPPED -> Color(0xFF95A5A6)
         InstanceStatus.SUSPENDED -> Color(0xFF9B59B6)
     }
-    AssistChip(
-        onClick = {},
-        label = { Text(status.name, color = color) }
-    )
-}

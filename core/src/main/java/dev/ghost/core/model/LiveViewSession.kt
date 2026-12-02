@@ -1,7 +1,7 @@
 package dev.ghost.core.model
 
 /**
- * Sesi Live View: satu VirtualDisplay yang memaparkan instance yang sedang berjalan.
+ * A Live View session: one VirtualDisplay rendering a running instance.
  */
 data class LiveViewSession(
     val id: Long = 0,
@@ -21,27 +21,25 @@ data class LiveViewSession(
 }
 
 /**
- * Preset kualiti Live View.
+ * Resolution presets exposed in Settings. Frames per second is configured
+ * separately so the two controls stay independent.
  */
-enum class LiveViewQuality(
+enum class LiveViewResolution(
     val label: String,
     val width: Int,
-    val height: Int,
-    val fps: Int
+    val height: Int
 ) {
-    LOW("Rendah (480p @ 10fps)", 480, 854, 10),
-    MEDIUM("Sederhana (720p @ 15fps)", 720, 1280, 15),
-    HIGH("Tinggi (1080p @ 24fps)", 1080, 1920, 24),
-    NATIVE("Asal (ikut peranti)", 0, 0, 30);
+    SD_480("480p", 480, 854),
+    HD_720("720p", 720, 1280);
 
-    fun resolve(deviceWidth: Int, deviceHeight: Int, deviceDensity: Int): ResolvedQuality =
-        if (this == NATIVE) {
-            ResolvedQuality(deviceWidth, deviceHeight, deviceDensity, fps)
-        } else {
-            ResolvedQuality(width, height, deviceDensity / 2, fps)
-        }
+    fun resolve(densityDpi: Int, fps: Int): ResolvedQuality =
+        ResolvedQuality(width, height, densityDpi, fps)
 }
 
+/** Supported Live View frame-rate caps. */
+val LIVE_VIEW_FPS_OPTIONS: List<Int> = listOf(15, 30, 60)
+
+/** Fully resolved VirtualDisplay geometry for a session. */
 data class ResolvedQuality(
     val width: Int,
     val height: Int,

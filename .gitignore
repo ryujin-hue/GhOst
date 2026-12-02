@@ -61,3 +61,6 @@ temp/
 # ===== Python (skrip CI) =====
 __pycache__/
 *.py[cod]
+
+# ===== Local toolchain used for offline builds =====
+.toolchain/

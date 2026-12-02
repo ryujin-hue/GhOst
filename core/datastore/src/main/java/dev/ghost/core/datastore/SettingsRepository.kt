@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import dev.ghost.core.model.LiveViewQuality
+import dev.ghost.core.model.LiveViewResolution
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +16,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val liveViewQuality: LiveViewQuality = LiveViewQuality.MEDIUM,
+    val liveViewResolution: LiveViewResolution = LiveViewResolution.HD_720,
+    val liveViewFps: Int = 30,
     val autoRestart: Boolean = true,
     val notificationPrivacyMode: Boolean = true,
     val pauseLiveViewInBackground: Boolean = true,
@@ -24,7 +25,10 @@ data class AppSettings(
 )
 
 /**
- * Sumber kebenaran untuk tetapan aplikasi (bukan data instance).
+ * Single source of truth for application settings (not instance data).
+ *
+ * Every value is persisted in DataStore and exposed as a single [AppSettings]
+ * flow so the UI, Live View and Discord layers always read the same state.
  */
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -33,7 +37,8 @@ class SettingsRepository @Inject constructor(
 
     private object Keys {
         val THEME = stringPreferencesKey("theme")
-        val LIVE_VIEW_QUALITY = stringPreferencesKey("live_view_quality")
+        val LIVE_VIEW_RESOLUTION = stringPreferencesKey("live_view_resolution")
+        val LIVE_VIEW_FPS = intPreferencesKey("live_view_fps")
         val AUTO_RESTART = booleanPreferencesKey("auto_restart")
         val NOTIFICATION_PRIVACY = booleanPreferencesKey("notification_privacy")
         val PAUSE_IN_BACKGROUND = booleanPreferencesKey("pause_live_view_background")
@@ -44,13 +49,14 @@ class SettingsRepository @Inject constructor(
         AppSettings(
             theme = prefs[Keys.THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
-            liveViewQuality = prefs[Keys.LIVE_VIEW_QUALITY]
-                ?.let { runCatching { LiveViewQuality.valueOf(it) }.getOrNull() }
-                ?: LiveViewQuality.MEDIUM,
+            liveViewResolution = prefs[Keys.LIVE_VIEW_RESOLUTION]
+                ?.let { runCatching { LiveViewResolution.valueOf(it) }.getOrNull() }
+                ?: LiveViewResolution.HD_720,
+            liveViewFps = (prefs[Keys.LIVE_VIEW_FPS] ?: 30).coerceIn(1, 60),
             autoRestart = prefs[Keys.AUTO_RESTART] ?: true,
             notificationPrivacyMode = prefs[Keys.NOTIFICATION_PRIVACY] ?: true,
             pauseLiveViewInBackground = prefs[Keys.PAUSE_IN_BACKGROUND] ?: true,
-            maxConcurrentInstances = prefs[Keys.MAX_INSTANCES] ?: 4
+            maxConcurrentInstances = (prefs[Keys.MAX_INSTANCES] ?: 4).coerceIn(1, 16)
         )
     }
 
@@ -58,8 +64,12 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.THEME] = mode.name }
     }
 
-    suspend fun setLiveViewQuality(quality: LiveViewQuality) {
-        dataStore.edit { it[Keys.LIVE_VIEW_QUALITY] = quality.name }
+    suspend fun setLiveViewResolution(resolution: LiveViewResolution) {
+        dataStore.edit { it[Keys.LIVE_VIEW_RESOLUTION] = resolution.name }
+    }
+
+    suspend fun setLiveViewFps(fps: Int) {
+        dataStore.edit { it[Keys.LIVE_VIEW_FPS] = fps.coerceIn(1, 60) }
     }
 
     suspend fun setAutoRestart(enabled: Boolean) {

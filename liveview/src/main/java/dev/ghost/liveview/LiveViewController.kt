@@ -14,19 +14,20 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Pengurusan VirtualDisplay untuk Live View.
+ * Manages the VirtualDisplay used by Live View.
  *
- * NOTA PENTING (Android 14+):
- *  - VIRTUAL_DISPLAY_FLAG_PUBLIC memerlukan kebenaran CAPTURE_VIDEO_OUTPUT dan
- *    tidak boleh digunakan oleh aplikasi biasa.
- *  - Lencana VIRTUAL_DISPLAY_FLAG_TRUSTED tidak berada dalam SDK awam.
- *  - Oleh itu, kandungan virtual mesti datang daripada enjin (permukaan yang
- *    dikendalikan enjin), bukan daripada skrin fizikal peranti.
- * Rujuk docs/04-liveview-input-injection.md.
+ * IMPORTANT (Android 14+):
+ *  - VIRTUAL_DISPLAY_FLAG_PUBLIC requires the CAPTURE_VIDEO_OUTPUT permission
+ *    and cannot be used by a regular app.
+ *  - The VIRTUAL_DISPLAY_FLAG_TRUSTED flag is not part of the public SDK.
+ *  - Therefore the virtual content must come from the engine (a surface owned
+ *    by the engine), not from the physical device screen.
+ * See docs/04-liveview-input-injection.md.
  */
 @Singleton
 class LiveViewController @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val eventBus: LiveViewEventBus
 ) {
 
     companion object {
@@ -37,16 +38,19 @@ class LiveViewController @Inject constructor(
     private val handler = Handler(handlerThread.looper)
 
     private var virtualDisplay: VirtualDisplay? = null
+    private var currentInstanceId: Long? = null
 
     /**
-     * Mewcipta VirtualDisplay dan memautkannya ke [surface].
+     * Creates a VirtualDisplay bound to [surface] for [instanceId].
      */
     fun createDisplay(
+        instanceId: Long,
         name: String,
         surface: Surface,
         width: Int,
         height: Int,
-        densityDpi: Int
+        densityDpi: Int,
+        fps: Int
     ): VirtualDisplay {
         release()
         val displayManager =
@@ -61,7 +65,7 @@ class LiveViewController @Inject constructor(
                 .setFlags(flags)
                 .build()
             displayManager.createVirtualDisplay(config, handler, null)
-                ?: error("Gagal mencipta VirtualDisplay")
+                ?: error("Failed to create VirtualDisplay")
         } else {
             createLegacyDisplay(
                 displayManager = displayManager,
@@ -74,14 +78,16 @@ class LiveViewController @Inject constructor(
             )
         }
 
-        Log.i(TAG, "VirtualDisplay '¤name' dicipta: ¤{width}x¤{height} @¤{densityDpi}dpi")
+        Log.i(TAG, "VirtualDisplay '$name' created: ${width}x$height @${densityDpi}dpi")
         virtualDisplay = display
+        currentInstanceId = instanceId
+        eventBus.emit(LiveViewEvent.Started(instanceId, width, height, fps))
         return display
     }
 
     /**
-     * API 29-32: tandatangan lama (flags sebelum surface) dipanggil melalui
-     * reflection kerana stub SDK 36 tidak lagiqedangkan susunan tersebut.
+     * API 29-32: the legacy signature (flags before surface) is invoked through
+     * reflection because the SDK 36 stub no longer exposes that ordering.
      */
     private fun createLegacyDisplay(
         displayManager: DisplayManager,
@@ -117,29 +123,29 @@ class LiveViewController @Inject constructor(
     }
 
     /**
-     * Tukar saiz display secara langsung (kuantiti dinamik).
+     * Resizes the display in place (used when the user changes the preset).
      */
     fun resize(display: VirtualDisplay, width: Int, height: Int, densityDpi: Int) {
         runCatching { display.resize(width, height, densityDpi) }
-            .onFailure { Log.w(TAG, "Resize gagal: ¤{it.message}") }
+            .onFailure { Log.w(TAG, "resize failed: ${it.message}") }
     }
 
     /**
-     * Tukar permukaan sasaran (contohnya ketika Compose menyusun semula).
+     * Swaps the target surface (for example when Compose re-lays out).
      */
     fun setSurface(display: VirtualDisplay, surface: Surface) {
         runCatching { display.setSurface(surface) }
-            .onFailure { Log.w(TAG, "setSurface gagal: ¤{it.message}") }
+            .onFailure { Log.w(TAG, "setSurface failed: ${it.message}") }
     }
 
     fun release() {
         virtualDisplay?.runCatching { release() }
         virtualDisplay = null
+        currentInstanceId?.let { eventBus.emit(LiveViewEvent.Stopped(it)) }
+        currentInstanceId = null
     }
 
-    /**
-     * ID display maya semasa (-1 jika tiada).
-     */
+    /** Display id of the current virtual display (-1 when none). */
     val displayId: Int
         get() = virtualDisplay?.display?.displayId ?: -1
 }
